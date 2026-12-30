@@ -35,6 +35,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // [v1.0.3] Bật desugaring theo yêu cầu của thư viện media3-ffmpeg-decoder
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -53,7 +55,10 @@ android {
 }
 
 dependencies {
-    val media3Version = "1.5.0"
+    // [v1.0.3] Thư viện hỗ trợ desugaring cho media3-ffmpeg-decoder
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+    // [v1.0.3] Chuyển sang Media3 1.3.1 để khớp bản FFmpeg decoder tương thích compileSdk 34
+    val media3Version = "1.3.1"
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
@@ -72,8 +77,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.media3:media3-common:$media3Version")
 
-    // FFmpeg software audio decoder (MP2, AC3, EAC3, DTS, AAC-LATM on phones & TV boxes)
-    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
+    // [v1.0.3] Fix mất tiếng UDP 8.5Mbps trên điện thoại: thêm FFmpeg software audio decoder (MP2, AC3, EAC3, DTS, AAC-LATM)
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2")
 
     // Networking & Image loading (lightweight)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

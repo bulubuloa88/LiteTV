@@ -56,6 +56,7 @@ class MainActivity : AppCompatActivity() {
     private var epgUrls: List<String> = emptyList()
     private var selectedGroupKey: String = GROUP_ALL
     private var currentChannel: Channel? = null
+    // [v1.0.3] Lưu tạm kênh đang lướt bằng ▲/▼ trong thời gian chờ 1 giây trước khi play
     private var previewZapChannel: Channel? = null
     private var pendingDeepLinkChannelId: String? = null
 
@@ -69,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         binding.osdInfoBar.visibility = View.GONE
     }
 
+    // [v1.0.3] Sau 1 giây dừng ở kênh đã lướt ▲/▼ mới thực sự play và lưu vào mục Gần đây
     private val commitZapRunnable = Runnable {
         val target = previewZapChannel ?: return@Runnable
         previewZapChannel = null
@@ -231,6 +233,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.rvGroups.layoutManager = LinearLayoutManager(this)
+        // [v1.0.3] Tắt itemAnimator để tránh RecyclerView làm giật/mất focus khi điều khiển remote
         binding.rvGroups.itemAnimator = null
         binding.rvGroups.adapter = groupAdapter
 
@@ -249,6 +252,7 @@ class MainActivity : AppCompatActivity() {
             }
         )
         binding.rvChannels.layoutManager = LinearLayoutManager(this)
+        // [v1.0.3] Tắt itemAnimator trên danh sách kênh để giữ focus ổn định
         binding.rvChannels.itemAnimator = null
         binding.rvChannels.adapter = channelAdapter
 
@@ -466,6 +470,8 @@ class MainActivity : AppCompatActivity() {
         showOsdInfo(channel)
     }
 
+    // [v1.0.3] Đổi kênh bằng ▲/▼: chỉ hiện OSD xem trước ngay, sau 1000ms mới play và lưu Gần đây.
+    // Nếu đổi tiếp kênh khác dưới 1s thì hủy hẹn giờ cũ -> không play và không lưu vào mục Gần đây.
     private fun zapChannel(delta: Int) {
         val list = if (visibleChannels.isNotEmpty()) visibleChannels else allChannels
         if (list.isEmpty()) return
@@ -593,6 +599,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // [v1.0.3] Focus đúng nhóm đang chọn trong cột Nhóm thay vì luôn focus mục đầu tiên
     private fun focusSelectedGroup() {
         val gIdx = groupAdapter.indexOfKey(selectedGroupKey).coerceAtLeast(0)
         binding.rvGroups.scrollToPosition(gIdx)
@@ -603,6 +610,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // [v1.0.3] Focus đúng kênh đang phát (hoặc kênh đầu tiên) trong cột Kênh
     private fun focusSelectedChannel() {
         val idx = currentChannel?.let { channelAdapter.indexOfChannel(it.id) } ?: 0
         val targetIdx = if (idx >= 0) idx else 0
@@ -694,7 +702,7 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
-            // When overlay is open, make Left/Right switching between Groups & Channels rock-solid
+            // [v1.0.3] Fix điều khiển remote TV trong overlay: ép chuyển focus mượt bằng ◄ / ► giữa cột Nhóm và cột Kênh
             if (isOverlayVisible()) {
                 val focused = currentFocus
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT && focused != null && isDescendantOf(focused, binding.rvChannels)) {
@@ -732,6 +740,7 @@ class MainActivity : AppCompatActivity() {
                             showQuickMenu()
                             return true
                         }
+                        // [v1.0.3] Đổi nút OK ngắn từ "mở Danh sách" sang "bật/tắt thanh thông tin kênh (OSD)"
                         if (binding.osdInfoBar.visibility == View.VISIBLE) {
                             handler.removeCallbacks(hideOsdRunnable)
                             binding.osdInfoBar.visibility = View.GONE

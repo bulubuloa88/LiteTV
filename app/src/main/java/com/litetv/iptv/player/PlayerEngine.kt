@@ -91,6 +91,8 @@ class PlayerEngine(
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
+        // [v1.0.3] Dùng EXTENSION_RENDERER_MODE_ON: ưu tiên hardware decoder trên TV,
+        // tự fallback sang FFmpegAudioRenderer (MP2/AC3/EAC3...) trên điện thoại
         val renderersFactory = DefaultRenderersFactory(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
@@ -98,6 +100,7 @@ class PlayerEngine(
         player = ExoPlayer.Builder(context, renderersFactory)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
+            // [v1.0.3] Bật quản lý AudioFocus chuẩn cho điện thoại & Android TV
             .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
             .build()
             .apply {
@@ -242,6 +245,7 @@ class PlayerEngine(
         )
     }
 
+    // [v1.0.3] Bổ sung nhận diện đầy đủ nhãn codec âm thanh (MP2, MP1, DTS, FLAC...) cho luồng UDP 8.5Mbps
     private fun shortCodec(mime: String?): String = when (mime) {
         null -> ""
         MimeTypes.VIDEO_H264 -> "H.264"
@@ -249,7 +253,7 @@ class PlayerEngine(
         MimeTypes.VIDEO_VP9 -> "VP9"
         MimeTypes.VIDEO_AV1 -> "AV1"
         MimeTypes.VIDEO_MPEG2 -> "MPEG2"
-        MimeTypes.AUDIO_AAC, "audio/mp4a-latm" -> "AAC"
+        MimeTypes.AUDIO_AAC -> "AAC"
         MimeTypes.AUDIO_AC3 -> "AC3"
         MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC -> "EAC3"
         MimeTypes.AUDIO_MPEG -> "MP3"

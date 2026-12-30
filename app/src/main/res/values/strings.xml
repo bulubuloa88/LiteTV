@@ -6,6 +6,7 @@
     <string name="group_all">Tất cả kênh</string>
     <string name="group_favorites">★ Yêu thích</string>
     <string name="group_recent">⏱ Xem gần đây</string>
+    <!-- [v1.0.3] Đổi gợi ý phím OK thành Hiện thông tin kênh và ◄ thành Danh sách -->
     <string name="osd_hint">OK: Hiện thông tin kênh  •  ▲▼: Đổi kênh  •  ◄: Danh sách  •  ►: Gần đây  •  Giữ OK / Menu: Tùy chọn</string>
     <string name="press_back_again">Nhấn Back lần nữa để thoát LiteTV</string>
 </resources>

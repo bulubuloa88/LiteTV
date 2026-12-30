@@ -31,11 +31,13 @@ class GroupAdapter(
         private set
 
     init {
+        // [v1.0.3] Fix focus remote TV: bật stableIds để RecyclerView giữ nguyên focus khi cập nhật item
         setHasStableIds(true)
     }
 
     override fun getItemId(position: Int): Long = items[position].key.hashCode().toLong()
 
+    // [v1.0.3] Hỗ trợ tìm đúng vị trí nhóm đang chọn để focus khi bấm ◄
     fun indexOfKey(key: String): Int = items.indexOfFirst { it.key == key }
 
     fun submitList(newItems: List<GroupEntry>, selected: String) {
@@ -44,6 +46,8 @@ class GroupAdapter(
         notifyDataSetChanged()
     }
 
+    // [v1.0.3] Fix focus remote TV: thay notifyDataSetChanged() bằng notifyItemChanged kèm payload
+    // để không rebind/làm mất focus của remote khi di chuyển trong cột Nhóm
     private fun updateSelectedKey(newKey: String) {
         if (selectedKey == newKey) return
         val oldIdx = items.indexOfFirst { it.key == selectedKey }
@@ -58,6 +62,7 @@ class GroupAdapter(
         return VH(binding)
     }
 
+    // [v1.0.3] Chỉ cập nhật trạng thái isSelected mà không bind lại toàn bộ ViewHolder
     override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
         if (payloads.contains(PAYLOAD_SELECTION)) {
             holder.itemView.isSelected = items[position].key == selectedKey
