@@ -8,10 +8,14 @@
     android:keepScreenOn="true">
 
     <!-- Fullscreen Video Player -->
+    <!-- [v1.0.4] Fix mất trỏ remote TV: chặn PlayerView (nằm nền toàn màn hình) nhận focus khi overlay đang mở -->
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:descendantFocusability="blocksDescendants"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
         app:resize_mode="fit"
         app:show_buffering="never"
         app:surface_type="surface_view"
@@ -144,7 +148,9 @@
                 android:layout_height="1dp"
                 android:background="@color/tv_divider" />
 
-            <!-- [v1.0.3] Fix focus remote TV: khai báo descendantFocusability và hướng nhảy focus cho cột Nhóm -->
+            <!-- [v1.0.4] Fix mất trỏ khi cuộn xuống dưới tab Nhóm kênh:
+                 tắt focusable trên chính RecyclerView để tránh giữ focus vô hình,
+                 chuyển việc điều hướng ▲/▼/◄/► giữa rvGroups, nút tiện ích và rvChannels sang MainActivity -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvGroups"
                 android:layout_width="match_parent"
@@ -152,8 +158,8 @@
                 android:layout_weight="1"
                 android:clipToPadding="false"
                 android:descendantFocusability="afterDescendants"
-                android:nextFocusDown="@id/btnSearch"
-                android:nextFocusRight="@id/rvChannels"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="8dp" />
 
@@ -163,6 +169,7 @@
                 android:background="@color/tv_divider" />
 
             <!-- Bottom Utility Buttons -->
+            <!-- [v1.0.4] Khóa biên trái/dưới và nối rõ thứ tự lên/xuống giữa 3 nút tiện ích để tránh rơi mất trỏ -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -178,8 +185,8 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:nextFocusRight="@id/rvChannels"
-                    android:nextFocusUp="@id/rvGroups"
+                    android:nextFocusDown="@id/btnPlaylists"
+                    android:nextFocusLeft="@id/btnSearch"
                     android:paddingHorizontal="12dp"
                     android:text="🔍  Tìm kiếm kênh"
                     android:textColor="@color/tv_text_primary"
@@ -194,7 +201,9 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:nextFocusRight="@id/rvChannels"
+                    android:nextFocusDown="@id/btnSettings"
+                    android:nextFocusLeft="@id/btnPlaylists"
+                    android:nextFocusUp="@id/btnSearch"
                     android:paddingHorizontal="12dp"
                     android:text="📋  Danh sách phát (M3U)"
                     android:textColor="@color/tv_text_primary"
@@ -209,7 +218,9 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:nextFocusRight="@id/rvChannels"
+                    android:nextFocusDown="@id/btnSettings"
+                    android:nextFocusLeft="@id/btnSettings"
+                    android:nextFocusUp="@id/btnPlaylists"
                     android:paddingHorizontal="12dp"
                     android:text="⚙  Cài đặt &amp; Home TV"
                     android:textColor="@color/tv_text_primary"
@@ -269,7 +280,7 @@
                 android:layout_height="1dp"
                 android:background="@color/tv_divider" />
 
-            <!-- [v1.0.3] Fix focus remote TV: thêm nextFocusLeft trỏ sang cột Nhóm (rvGroups) -->
+            <!-- [v1.0.4] Fix mất trỏ remote TV: tắt focusable trên chính RecyclerView cột Kênh, điều hướng xử lý trong MainActivity -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvChannels"
                 android:layout_width="match_parent"
@@ -277,7 +288,8 @@
                 android:layout_weight="1"
                 android:clipToPadding="false"
                 android:descendantFocusability="afterDescendants"
-                android:nextFocusLeft="@id/rvGroups"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="8dp" />
 
@@ -362,11 +374,15 @@
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
+                <!-- [v1.0.4] Fix mất trỏ remote TV: chặn khung EPG preview cướp focus vô hình -->
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvPreviewEpg"
                     android:layout_width="match_parent"
                     android:layout_height="200dp"
-                    android:layout_marginTop="6dp" />
+                    android:layout_marginTop="6dp"
+                    android:descendantFocusability="blocksDescendants"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false" />
 
                 <TextView
                     android:id="@+id/previewNoEpg"

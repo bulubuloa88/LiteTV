@@ -27,12 +27,26 @@ class GroupAdapter(
 ) : RecyclerView.Adapter<GroupAdapter.VH>() {
 
     private var items: List<GroupEntry> = emptyList()
+    // [v1.0.4] Giữ tham chiếu RecyclerView để cập nhật isSelected trực tiếp mà không gọi notifyItemChanged()
+    private var attachedRecyclerView: RecyclerView? = null
     var selectedKey: String = ""
         private set
 
     init {
         // [v1.0.3] Fix focus remote TV: bật stableIds để RecyclerView giữ nguyên focus khi cập nhật item
         setHasStableIds(true)
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        attachedRecyclerView = recyclerView
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        if (attachedRecyclerView === recyclerView) {
+            attachedRecyclerView = null
+        }
+        super.onDetachedFromRecyclerView(recyclerView)
     }
 
     override fun getItemId(position: Int): Long = items[position].key.hashCode().toLong()
@@ -46,15 +60,18 @@ class GroupAdapter(
         notifyDataSetChanged()
     }
 
-    // [v1.0.3] Fix focus remote TV: thay notifyDataSetChanged() bằng notifyItemChanged kèm payload
-    // để không rebind/làm mất focus của remote khi di chuyển trong cột Nhóm
+    // [v1.0.4] Fix mất trỏ khi cuộn cột Nhóm: cập nhật trực tiếp isSelected trên ViewHolder đang hiển thị
+    // thay vì gọi notifyItemChanged() trong onFocusChangeListener (tránh kích hoạt requestLayout làm rơi focus)
     private fun updateSelectedKey(newKey: String) {
         if (selectedKey == newKey) return
         val oldIdx = items.indexOfFirst { it.key == selectedKey }
         val newIdx = items.indexOfFirst { it.key == newKey }
         selectedKey = newKey
-        if (oldIdx >= 0) notifyItemChanged(oldIdx, PAYLOAD_SELECTION)
-        if (newIdx >= 0) notifyItemChanged(newIdx, PAYLOAD_SELECTION)
+        val rv = attachedRecyclerView
+        if (rv != null) {
+            if (oldIdx >= 0) rv.findViewHolderForAdapterPosition(oldIdx)?.itemView?.isSelected = false
+            if (newIdx >= 0) rv.findViewHolderForAdapterPosition(newIdx)?.itemView?.isSelected = true
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -107,15 +124,19 @@ class ChannelAdapter(
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
 
     private var items: List<Channel> = emptyList()
-    var playingChannelId: String = ""
+    // [v1.0.4] Tách backing field để submitList không gọi notifyDataSetChanged() 2 lần liên tiếp khi đổi nhóm
+    private var _playingChannelId: String = ""
+    var playingChannelId: String
+        get() = _playingChannelId
         set(value) {
-            field = value
+            if (_playingChannelId == value) return
+            _playingChannelId = value
             notifyDataSetChanged()
         }
 
     fun submitList(newItems: List<Channel>, currentPlayingId: String) {
         items = newItems
-        playingChannelId = currentPlayingId
+        _playingChannelId = currentPlayingId
         notifyDataSetChanged()
     }
 

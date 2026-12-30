@@ -11,8 +11,9 @@ android {
         applicationId = "com.litetv.iptv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.0.3"
+        // [v1.0.4] Tăng versionCode/versionName cho bản fix lỗi mất trỏ remote khi cuộn cột Nhóm kênh
+        versionCode = 5
+        versionName = "1.0.4"
 
         vectorDrawables.useSupportLibrary = true
     }

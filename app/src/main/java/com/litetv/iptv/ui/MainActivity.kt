@@ -27,6 +27,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.litetv.iptv.LiteTvApp
 import com.litetv.iptv.R
@@ -59,6 +60,9 @@ class MainActivity : AppCompatActivity() {
     // [v1.0.3] Lưu tạm kênh đang lướt bằng ▲/▼ trong thời gian chờ 1 giây trước khi play
     private var previewZapChannel: Channel? = null
     private var pendingDeepLinkChannelId: String? = null
+    // [v1.0.4] Theo dõi vị trí mục đang chờ nhận focus khi RecyclerView cần cuộn sang item ngoài màn hình
+    private var pendingGroupFocusPos: Int = RecyclerView.NO_POSITION
+    private var pendingChannelFocusPos: Int = RecyclerView.NO_POSITION
 
     private val handler = Handler(Looper.getMainLooper())
     private val clockFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -226,15 +230,18 @@ class MainActivity : AppCompatActivity() {
         groupAdapter = GroupAdapter { entry, clicked ->
             selectedGroupKey = entry.key
             refreshChannelListForGroup(entry.key)
-            if (clicked) {
-                binding.rvChannels.post {
-                    binding.rvChannels.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
-                }
+            if (clicked && visibleChannels.isNotEmpty()) {
+                // [v1.0.4] Cuộn về đầu danh sách kênh và focus chắc chắn kênh đầu tiên khi bấm OK vào nhóm
+                focusChannelAt(0)
             }
         }
         binding.rvGroups.layoutManager = LinearLayoutManager(this)
         // [v1.0.3] Tắt itemAnimator để tránh RecyclerView làm giật/mất focus khi điều khiển remote
         binding.rvGroups.itemAnimator = null
+        // [v1.0.4] Fix mất trỏ remote TV: tắt focusable trực tiếp trên container RecyclerView
+        // (constructor của RecyclerView tự bật isFocusableInTouchMode=true nên phải tắt bằng code)
+        binding.rvGroups.isFocusable = false
+        binding.rvGroups.isFocusableInTouchMode = false
         binding.rvGroups.adapter = groupAdapter
 
         channelAdapter = ChannelAdapter(
@@ -254,10 +261,16 @@ class MainActivity : AppCompatActivity() {
         binding.rvChannels.layoutManager = LinearLayoutManager(this)
         // [v1.0.3] Tắt itemAnimator trên danh sách kênh để giữ focus ổn định
         binding.rvChannels.itemAnimator = null
+        // [v1.0.4] Tắt focusable trên container rvChannels để chỉ item kênh nhận focus
+        binding.rvChannels.isFocusable = false
+        binding.rvChannels.isFocusableInTouchMode = false
         binding.rvChannels.adapter = channelAdapter
 
         epgPreviewAdapter = EpgPreviewAdapter()
         binding.rvPreviewEpg.layoutManager = LinearLayoutManager(this)
+        // [v1.0.4] Chặn khung EPG preview cướp focus vô hình khi bấm phím điều hướng
+        binding.rvPreviewEpg.isFocusable = false
+        binding.rvPreviewEpg.isFocusableInTouchMode = false
         binding.rvPreviewEpg.adapter = epgPreviewAdapter
     }
 
@@ -307,6 +320,10 @@ class MainActivity : AppCompatActivity() {
                 else -> showOverlay(focusGroups = false)
             }
         }
+        // [v1.0.4] Fix mất trỏ remote TV: setOnClickListener có thể tự bật focusable trên Android 8+,
+        // tắt lại ngay sau khi gắn listener để PlayerView không bao giờ cướp focus khi overlay mở
+        binding.playerView.isFocusable = false
+        binding.playerView.isFocusableInTouchMode = false
     }
 
     private fun loadActivePlaylist(forceRefresh: Boolean) {
@@ -568,6 +585,13 @@ class MainActivity : AppCompatActivity() {
             Toast.LENGTH_SHORT
         ).show()
         rebuildGroupsAndChannels()
+        // [v1.0.4] Giữ lại focus trên kênh vừa đánh dấu Yêu thích khi overlay đang mở
+        if (isOverlayVisible()) {
+            val idx = channelAdapter.indexOfChannel(channel.id)
+            if (idx >= 0) {
+                focusChannelAt(idx)
+            }
+        }
         if (currentChannel?.id == channel.id) {
             binding.osdFavStar.visibility = if (added) View.VISIBLE else View.GONE
         }
@@ -602,28 +626,92 @@ class MainActivity : AppCompatActivity() {
     // [v1.0.3] Focus đúng nhóm đang chọn trong cột Nhóm thay vì luôn focus mục đầu tiên
     private fun focusSelectedGroup() {
         val gIdx = groupAdapter.indexOfKey(selectedGroupKey).coerceAtLeast(0)
-        binding.rvGroups.scrollToPosition(gIdx)
-        binding.rvGroups.post {
-            val vh = binding.rvGroups.findViewHolderForAdapterPosition(gIdx)
-                ?: binding.rvGroups.findViewHolderForAdapterPosition(0)
-            vh?.itemView?.requestFocus()
-        }
+        focusGroupAt(gIdx)
     }
 
     // [v1.0.3] Focus đúng kênh đang phát (hoặc kênh đầu tiên) trong cột Kênh
     private fun focusSelectedChannel() {
         val idx = currentChannel?.let { channelAdapter.indexOfChannel(it.id) } ?: 0
         val targetIdx = if (idx >= 0) idx else 0
-        binding.rvChannels.scrollToPosition(targetIdx)
-        binding.rvChannels.post {
-            val vh = binding.rvChannels.findViewHolderForAdapterPosition(targetIdx)
-                ?: binding.rvChannels.findViewHolderForAdapterPosition(0)
-            vh?.itemView?.requestFocus()
-            channelAdapter.getItemAt(targetIdx)?.let { updateMiniEpgPreview(it) }
+        focusChannelAt(targetIdx)
+    }
+
+    // [v1.0.4] Chuyển focus chắc chắn tới đúng vị trí trong cột Nhóm (cuộn trước nếu item nằm ngoài màn hình)
+    private fun focusGroupAt(position: Int) {
+        val count = groupAdapter.itemCount
+        if (count <= 0) {
+            binding.btnPlaylists.requestFocus()
+            return
+        }
+        val target = position.coerceIn(0, count - 1)
+        pendingChannelFocusPos = RecyclerView.NO_POSITION
+        val vh = binding.rvGroups.findViewHolderForAdapterPosition(target)
+        if (vh != null && isItemFullyVisible(binding.rvGroups, vh.itemView)) {
+            pendingGroupFocusPos = RecyclerView.NO_POSITION
+            vh.itemView.requestFocus()
+            return
+        }
+        pendingGroupFocusPos = target
+        binding.rvGroups.scrollToPosition(target)
+        binding.rvGroups.post {
+            if (!isOverlayVisible() || pendingGroupFocusPos != target) return@post
+            val targetVh = binding.rvGroups.findViewHolderForAdapterPosition(target)
+            if (targetVh != null) {
+                pendingGroupFocusPos = RecyclerView.NO_POSITION
+                targetVh.itemView.requestFocus()
+            } else {
+                // Nếu RecyclerView chưa kịp layout xong trong frame đầu, thử lại thêm 1 nhịp
+                binding.rvGroups.post {
+                    if (!isOverlayVisible() || pendingGroupFocusPos != target) return@post
+                    pendingGroupFocusPos = RecyclerView.NO_POSITION
+                    binding.rvGroups.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus()
+                }
+            }
         }
     }
 
+    // [v1.0.4] Chuyển focus chắc chắn tới đúng vị trí kênh trong cột Kênh
+    private fun focusChannelAt(position: Int) {
+        val count = channelAdapter.itemCount
+        if (count <= 0) return
+        val target = position.coerceIn(0, count - 1)
+        pendingGroupFocusPos = RecyclerView.NO_POSITION
+        val vh = binding.rvChannels.findViewHolderForAdapterPosition(target)
+        if (vh != null && isItemFullyVisible(binding.rvChannels, vh.itemView)) {
+            pendingChannelFocusPos = RecyclerView.NO_POSITION
+            vh.itemView.requestFocus()
+            channelAdapter.getItemAt(target)?.let { updateMiniEpgPreview(it) }
+            return
+        }
+        pendingChannelFocusPos = target
+        binding.rvChannels.scrollToPosition(target)
+        binding.rvChannels.post {
+            if (!isOverlayVisible() || pendingChannelFocusPos != target) return@post
+            val targetVh = binding.rvChannels.findViewHolderForAdapterPosition(target)
+            if (targetVh != null) {
+                pendingChannelFocusPos = RecyclerView.NO_POSITION
+                targetVh.itemView.requestFocus()
+                channelAdapter.getItemAt(target)?.let { updateMiniEpgPreview(it) }
+            } else {
+                binding.rvChannels.post {
+                    if (!isOverlayVisible() || pendingChannelFocusPos != target) return@post
+                    pendingChannelFocusPos = RecyclerView.NO_POSITION
+                    binding.rvChannels.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus()
+                    channelAdapter.getItemAt(target)?.let { updateMiniEpgPreview(it) }
+                }
+            }
+        }
+    }
+
+    // [v1.0.4] Kiểm tra item đã hiển thị trọn vẹn trong vùng nhìn thấy của RecyclerView hay chưa
+    private fun isItemFullyVisible(rv: RecyclerView, itemView: View): Boolean {
+        return rv.height > 0 && itemView.top >= rv.paddingTop && itemView.bottom <= rv.height - rv.paddingBottom
+    }
+
     private fun hideOverlay() {
+        // [v1.0.4] Xóa trạng thái chờ focus khi đóng overlay
+        pendingGroupFocusPos = RecyclerView.NO_POSITION
+        pendingChannelFocusPos = RecyclerView.NO_POSITION
         binding.overlayContainer.visibility = View.GONE
     }
 
@@ -702,24 +790,10 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
-            // [v1.0.3] Fix điều khiển remote TV trong overlay: ép chuyển focus mượt bằng ◄ / ► giữa cột Nhóm và cột Kênh
-            if (isOverlayVisible()) {
-                val focused = currentFocus
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT && focused != null && isDescendantOf(focused, binding.rvChannels)) {
-                    focusSelectedGroup()
-                    return true
-                }
-                if (code == KeyEvent.KEYCODE_DPAD_RIGHT && focused != null &&
-                    (isDescendantOf(focused, binding.rvGroups) ||
-                            focused.id == R.id.btnSearch ||
-                            focused.id == R.id.btnPlaylists ||
-                            focused.id == R.id.btnSettings)
-                ) {
-                    if (visibleChannels.isNotEmpty()) {
-                        focusSelectedChannel()
-                        return true
-                    }
-                }
+            // [v1.0.4] Fix triệt để lỗi mất trỏ khi cuộn xuống dưới tab Nhóm kênh và khi chạm biên overlay:
+            // tự điều phối phím điều hướng ▲/▼/◄/► giữa rvGroups, 3 nút tiện ích phía dưới và rvChannels
+            if (isOverlayVisible() && handleOverlayDpad(code)) {
+                return true
             }
 
             // When watching fullscreen (no overlay / no quick menu)
@@ -1154,6 +1228,159 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Hủy", null)
             .show()
+    }
+
+    // [v1.0.4] Điều phối D-pad hoàn toàn chủ động bên trong overlay để không bao giờ bị mất trỏ
+    // khi cuộn xuống các nhóm cuối (Địa phương, Quốc Tế...), chuyển sang 3 nút tiện ích hoặc chạm biên màn hình
+    private fun handleOverlayDpad(code: Int): Boolean {
+        if (code != KeyEvent.KEYCODE_DPAD_UP &&
+            code != KeyEvent.KEYCODE_DPAD_DOWN &&
+            code != KeyEvent.KEYCODE_DPAD_LEFT &&
+            code != KeyEvent.KEYCODE_DPAD_RIGHT
+        ) {
+            return false
+        }
+
+        val focused = currentFocus
+
+        // 1) Đang focus trong danh sách nhóm (rvGroups) hoặc đang chờ cuộn sang mục nhóm kế tiếp
+        val inGroups = pendingGroupFocusPos != RecyclerView.NO_POSITION ||
+                (focused != null && isDescendantOf(focused, binding.rvGroups) && focused !== binding.rvGroups)
+        if (inGroups) {
+            if (groupAdapter.itemCount <= 0) {
+                pendingGroupFocusPos = RecyclerView.NO_POSITION
+                binding.btnPlaylists.requestFocus()
+                return true
+            }
+            val curPos = if (pendingGroupFocusPos != RecyclerView.NO_POSITION) {
+                pendingGroupFocusPos
+            } else {
+                focused?.let { binding.rvGroups.findContainingViewHolder(it)?.bindingAdapterPosition }
+                    ?: RecyclerView.NO_POSITION
+            }
+            val lastIdx = groupAdapter.itemCount - 1
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    when {
+                        curPos in 0 until lastIdx -> focusGroupAt(curPos + 1)
+                        curPos == lastIdx -> {
+                            // Đã ở nhóm cuối cùng -> chuyển mượt xuống nút "Tìm kiếm kênh"
+                            pendingGroupFocusPos = RecyclerView.NO_POSITION
+                            binding.btnSearch.requestFocus()
+                        }
+                        else -> focusSelectedGroup()
+                    }
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    when {
+                        curPos > 0 -> focusGroupAt(curPos - 1)
+                        curPos == RecyclerView.NO_POSITION -> focusSelectedGroup()
+                        // Đã ở nhóm đầu tiên (pos == 0) -> giữ nguyên focus, không cho thoát ra ngoài
+                    }
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (visibleChannels.isNotEmpty()) {
+                        focusSelectedChannel()
+                    }
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    // Đã ở cột trái cùng -> chặn focus thoát sang PlayerView
+                    return true
+                }
+            }
+        }
+
+        // 2) Đang focus ở 3 nút tiện ích phía dưới cột Nhóm (Tìm kiếm / Playlist / Cài đặt)
+        when (focused?.id) {
+            R.id.btnSearch -> {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (groupAdapter.itemCount > 0) {
+                            focusGroupAt(groupAdapter.itemCount - 1)
+                        }
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> binding.btnPlaylists.requestFocus()
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (visibleChannels.isNotEmpty()) focusSelectedChannel()
+                    KeyEvent.KEYCODE_DPAD_LEFT -> Unit
+                }
+                return true
+            }
+
+            R.id.btnPlaylists -> {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> binding.btnSearch.requestFocus()
+                    KeyEvent.KEYCODE_DPAD_DOWN -> binding.btnSettings.requestFocus()
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (visibleChannels.isNotEmpty()) focusSelectedChannel()
+                    KeyEvent.KEYCODE_DPAD_LEFT -> Unit
+                }
+                return true
+            }
+
+            R.id.btnSettings -> {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> binding.btnPlaylists.requestFocus()
+                    // Đã ở nút cuối cùng -> khóa biên dưới, không cho mất trỏ sang PlayerView
+                    KeyEvent.KEYCODE_DPAD_DOWN -> Unit
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (visibleChannels.isNotEmpty()) focusSelectedChannel()
+                    KeyEvent.KEYCODE_DPAD_LEFT -> Unit
+                }
+                return true
+            }
+        }
+
+        // 3) Đang focus trong danh sách kênh (rvChannels) hoặc đang chờ cuộn sang kênh kế tiếp
+        val inChannels = pendingChannelFocusPos != RecyclerView.NO_POSITION ||
+                (focused != null && isDescendantOf(focused, binding.rvChannels) && focused !== binding.rvChannels)
+        if (inChannels) {
+            val curPos = if (pendingChannelFocusPos != RecyclerView.NO_POSITION) {
+                pendingChannelFocusPos
+            } else {
+                focused?.let { binding.rvChannels.findContainingViewHolder(it)?.bindingAdapterPosition }
+                    ?: RecyclerView.NO_POSITION
+            }
+            val lastIdx = channelAdapter.itemCount - 1
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    when {
+                        curPos in 0 until lastIdx -> focusChannelAt(curPos + 1)
+                        curPos == RecyclerView.NO_POSITION -> focusSelectedChannel()
+                    }
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    when {
+                        curPos > 0 -> focusChannelAt(curPos - 1)
+                        curPos == RecyclerView.NO_POSITION -> focusSelectedChannel()
+                    }
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    focusSelectedGroup()
+                    return true
+                }
+
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    // Chặn focus nhảy sang khung EPG preview bên phải
+                    return true
+                }
+            }
+        }
+
+        // 4) Phục hồi tự động nếu focus bị rơi ra ngoài overlay (null / container / PlayerView)
+        if (groupAdapter.itemCount > 0) {
+            focusSelectedGroup()
+        } else {
+            binding.btnPlaylists.requestFocus()
+        }
+        return true
     }
 
     private fun isDescendantOf(child: View, parent: View): Boolean {
