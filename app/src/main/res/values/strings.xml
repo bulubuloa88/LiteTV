@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LiteTV</string>
+    <string name="home_channel_title">Kênh đã xem gần đây</string>
+    <string name="home_channel_desc">Các kênh IPTV bạn vừa mở trên LiteTV</string>
+    <string name="group_all">Tất cả kênh</string>
+    <string name="group_favorites">★ Yêu thích</string>
+    <string name="group_recent">⏱ Xem gần đây</string>
+    <string name="osd_hint">OK: Hiện thông tin kênh  •  ▲▼: Đổi kênh  •  ◄: Danh sách  •  ►: Gần đây  •  Giữ OK / Menu: Tùy chọn</string>
+    <string name="press_back_again">Nhấn Back lần nữa để thoát LiteTV</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Background -->
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M0,0h320v180h-320z" />
+    <!-- Accent diagonal stripe -->
+    <path
+        android:fillColor="#16233B"
+        android:pathData="M180,0 L320,0 L320,180 L110,180 Z" />
+    <!-- Play icon rounded box -->
+    <path
+        android:fillColor="#0EA5E9"
+        android:pathData="M56,52 h76 a14,14 0 0 1 14,14 v48 a14,14 0 0 1 -14,14 h-76 a14,14 0 0 1 -14,-14 v-48 a14,14 0 0 1 14,-14 z" />
+    <!-- Play triangle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M83,70 L115,90 L83,110 Z" />
+    <!-- TV stand line -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M72,135 h44 a3,3 0 0 1 0,6 h-44 a3,3 0 0 1 0,-6 z" />
+    <!-- Live signal bars right side -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M174,64 h10 v52 h-10 z M192,76 h10 v40 h-10 z M210,88 h10 v28 h-10 z M228,64 h42 v10 h-16 v42 h-10 v-42 h-16 z" />
+</vector>

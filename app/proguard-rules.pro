@@ -1,0 +1,5 @@
+-keep class com.litetv.iptv.** { *; }
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keepattributes *Annotation*
